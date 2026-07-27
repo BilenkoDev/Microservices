@@ -2,6 +2,8 @@ using AuctionService.Data;
 using Microsoft.EntityFrameworkCore;
 using AutoMapper;
 using AuctionService.RequestHelpers;
+using MassTransit;
+using AuctionService.Consumers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,6 +19,26 @@ builder.Services.AddDbContext<AuctionDbContext>(opt =>
 //builder.Services.AddAutoMapper(typeof(Program).Assembly); // from the course, but not working for me. I had to use the following line instead:
 //builder.Services.AddAutoMapper(cfg => { }, typeof(Program).Assembly); //recommended by ChatGPT
 builder.Services.AddAutoMapper(cfg => { }, typeof(MappingProfiles)); //recommended by ChatGPT for the Auto Mapper 16,  MappingProfiles class I created in the RequestHelpers folder, and it works for me. I had to add the using statement for AuctionService.RequestHelpers at the top of this file.
+
+builder.Services.AddMassTransit(x =>
+{
+    x.AddEntityFrameworkOutbox<AuctionDbContext>(o =>
+    {
+        o.QueryDelay = TimeSpan.FromSeconds(10);
+        o.UsePostgres();
+        o.UseBusOutbox();
+    }
+    );
+
+    x.AddConsumersFromNamespaceContaining<AuctionCreatedFaultConsumer>();
+
+    x.SetEndpointNameFormatter(new KebabCaseEndpointNameFormatter("auction", false));
+    x.UsingRabbitMq((context, cfg) =>
+    {
+        cfg.ConfigureEndpoints(context);
+    });
+});
+
 
 var app = builder.Build();
 

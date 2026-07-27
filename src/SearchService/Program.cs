@@ -1,7 +1,9 @@
 using System.Net;
+using MassTransit;
 using Polly;
 using Polly.Extensions.Http;
 using SearchService;
+using SearchService.Consumers;
 using SearchService.Data;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -11,8 +13,29 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 
 //Add service Service folder
+builder.Services.AddAutoMapper(cfg => { }, typeof(MappingProfiles)); //recommended by ChatGPT for the Auto Mapper 16,  MappingProfiles class I created in the RequestHelpers folder, and it works for me. I had to add the using statement for AuctionService.RequestHelpers at the top of this file.
+
 builder.Services.AddHttpClient<AuctionSvcHttpClient>()
-    .AddPolicyHandler(GetRetryPolicy()); ;
+    .AddPolicyHandler(GetRetryPolicy());
+
+builder.Services.AddMassTransit(x =>
+{
+    x.AddConsumersFromNamespaceContaining<AuctionCreatedConsumer>();
+    x.SetEndpointNameFormatter(new KebabCaseEndpointNameFormatter("search", false));
+
+    x.UsingRabbitMq((context, cfg) =>
+    {
+        cfg.ReceiveEndpoint("search-auction-created", e =>
+        {
+            e.UseMessageRetry(r => r.Interval(5, 5));
+            e.ConfigureConsumer<AuctionCreatedConsumer>(context);
+        });
+
+        cfg.ConfigureEndpoints(context);
+    });
+});
+
+
 
 var app = builder.Build();
 
