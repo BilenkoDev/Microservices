@@ -68,9 +68,13 @@ internal static class HostingExtensions
                 options.Events.RaiseSuccessEvents = true;
 
                 // Use a large chunk size for diagnostic data in development where it will be redirected to a local file.
-                if (builder.Environment.IsDevelopment())
+                // if (builder.Environment.IsDevelopment())
+                // {
+                //     options.Diagnostics.ChunkSize = 1024 * 1024 * 10; // 10 MB
+                // }
+                if (builder.Environment.IsEnvironment("Docker"))
                 {
-                    options.Diagnostics.ChunkSize = 1024 * 1024 * 10; // 10 MB
+                    options.IssuerUri = "http://localhost:5001";
                 }
             })
             .AddInMemoryIdentityResources(Config.IdentityResources)
@@ -78,7 +82,8 @@ internal static class HostingExtensions
             .AddInMemoryClients(Config.Clients)
             .AddAspNetIdentity<ApplicationUser>()
             .AddProfileService<CustomProfileService>()
-            .AddLicenseSummary();
+            .AddLicenseSummary()
+            .AddProfileService<CustomProfileService>();
 
         builder.Services.ConfigureApplicationCookie(options =>
         {
